@@ -1,0 +1,4 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="6dp">
+  <TextClock android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:textColor="#eef0ff" android:textSize="22sp" android:timeZone="America/Asuncion" android:format12Hour="'You' HH:mm" android:format24Hour="'You' HH:mm"/>
+  <TextClock android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:textColor="#eef0ff" android:textSize="22sp" android:timeZone="Africa/Tunis" android:format12Hour="'Him' HH:mm" android:format24Hour="'Him' HH:mm"/>
+</LinearLayout>

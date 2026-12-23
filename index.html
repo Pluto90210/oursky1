@@ -1,0 +1,60 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><title>Our sky</title>
+<style>body{margin:auto;max-width:420px;padding:16px;background:#141a3a;color:#eef0ff;font:18px system-ui;text-align:center}
+canvas,img{width:100%;border-radius:24px}canvas{touch-action:none}button,input{font:inherit;margin:4px;padding:8px 16px;border-radius:20px;border:0}input[type=color]{padding:0;width:44px;height:44px}.t{width:auto}ul{list-style:none;padding:0}</style>
+<h2>Our sky</h2><p id="clocks"></p><p id="their"></p>
+<div id="st"><button>I'm up 🌞</button><button>Sleeping, wake me 🌙</button><button>Busy 📚</button><button>Free now 💬</button></div>
+<button id="tap">Thinking of you 💙</button><canvas id="c" width="600" height="600"></canvas>
+<div><input type="color" id="col" value="#ffd98a"><button id="undo">Undo</button><button id="clear">Clear</button><button id="send">Send</button></div>
+<p id="note"></p><h3>For you</h3><img id="got" alt="No doodle yet">
+<h3>Our calendar</h3><input class="t" id="what" placeholder="What's happening?"><input class="t" id="when" type="datetime-local"><button id="add">Add</button><ul id="cal"></ul>
+<h3>Question of the day</h3><p id="q"></p><input class="t" id="ans"><button id="answer">Answer</button><p id="theirAns"></p>
+<h3>Memory jar</h3><input class="t" id="mem" placeholder="A little moment"><button id="drop">Drop in</button><button id="shake">Shake</button><p id="memory"></p>
+<script>
+const URL_ = 'PASTE_SUPABASE_URL', KEY = 'PASTE_PUBLISHABLE_KEY';
+const me = new URLSearchParams(location.search).get('me') === 'her' ? 'her' : 'him';
+let code = localStorage.code;
+while (!/^[A-Za-z0-9]{16,40}$/.test(code)) code = prompt('Our secret code (16 to 40 letters or numbers)') || '';
+localStorage.code = code;
+const rpc = async (f, b) => { const r = await fetch(URL_ + '/rest/v1/rpc/' + f, {method:'POST', headers:{apikey:KEY,'Content-Type':'application/json'}, body:JSON.stringify(b)});
+  if (!r.ok) throw Error(r.status); return r.status === 204 ? null : r.json(); };
+const x = c.getContext('2d'); let s = [], cur;
+function draw(){ x.fillStyle='#20285a'; x.fillRect(0,0,600,600); x.lineWidth=9; x.lineCap=x.lineJoin='round';
+  for (const k of s){ x.strokeStyle=k.c; x.beginPath(); x.moveTo(...k.p[0]); k.p.forEach(q=>x.lineTo(...q)); x.stroke(); } }
+const pos = e => { const r=c.getBoundingClientRect(); return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*600/r.height]; };
+c.onpointerdown = e => { c.setPointerCapture(e.pointerId); cur={c:col.value,p:[pos(e)]}; s.push(cur); draw(); };
+c.onpointermove = e => { if(cur){ cur.p.push(pos(e)); draw(); } };
+c.onpointerup = c.onpointercancel = () => cur = null;
+undo.onclick = () => { s.pop(); draw(); }; clear.onclick = () => { s=[]; draw(); };
+send.onclick = async () => { note.textContent='Sending…';
+  try { await rpc('send_doodle',{s:code+':'+(me==='her'?'him':'her'), i:c.toDataURL()}); note.textContent='Sent 💙'; buzz('New doodle for you 🎨'); }
+  catch { note.textContent='Not sent. Check internet and keys.'; } };
+const load = () => rpc('get_doodle',{s:code+':'+me}).then(d => { if(d) got.src=d; }).catch(()=>{});
+const other = me === 'her' ? 'him' : 'her';
+const buzz = (m, at) => fetch('https://ntfy.sh/sky-' + code + '-' + (at ? at.who : other) + (at ? '?delay=' + at.t : ''), {method:'POST', body:m}).catch(()=>{});
+const get = async k => JSON.parse(await rpc('get_doodle',{s:code+':'+k}) || 'null');
+const put = (k,v) => rpc('send_doodle',{s:code+':'+k, i:JSON.stringify(v)});
+const fail = () => note.textContent = 'Did not save. Check internet.';
+const fmt = (t,z) => new Date(t).toLocaleString('en-GB',{timeZone:z,weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+const HIM='Africa/Tunis', HER='America/Asuncion';
+st.onclick = e => { const v=e.target.textContent; if(e.target.tagName==='BUTTON') put('st_'+me,v).then(()=>{buzz(v); note.textContent='Shared';},fail); };
+tap.onclick = () => { buzz('Thinking of you 💙'); note.textContent='Buzzed 💙'; };
+function show(list){ cal.replaceChildren(...list.map(ev => { const li=document.createElement('li'), d=document.createElement('button');
+  li.textContent = ev.x+' ('+ev.w+') | TN '+fmt(ev.t,HIM)+' | PY '+fmt(ev.t,HER)+' '; d.textContent='✕';
+  d.onclick=()=>change(l=>l.filter(o=>o.id!==ev.id)); li.append(d); return li; })); }
+const change = async f => { try { const l = f(await get('cal')||[]).filter(e=>e.t>Date.now()-36e5).sort((a,b)=>a.t-b.t); await put('cal',l); show(l); } catch { fail(); } };
+add.onclick = async () => { const t=new Date(when.value).getTime(), x=what.value.trim(); if(!t||!x) return;
+  await change(l=>[...l,{id:Date.now(),t,x,w:me}]); buzz('📅 New in our calendar: '+x);
+  if (t>Date.now() && t-Date.now()<2.9*864e5) ['him','her'].forEach(who=>buzz('⏰ '+x,{who,t:Math.floor(t/1000)})); what.value=''; };
+const Q=['What made you smile today?','A food you want us to eat together?','What do you miss most right now?','Your favorite memory of us?','Where should we go first?','One thing I did that you loved?','What do you need from me this week?'];
+const day = Math.floor(Date.now()/864e5); q.textContent = Q[day%7];
+answer.onclick = () => ans.value && put('q'+day+me, ans.value).then(()=>{buzz('I answered today’s question 👀'); ans.value=''; sync();},fail);
+drop.onclick = async () => { if(!mem.value) return; try { const l=await get('jar')||[]; await put('jar',[...l,mem.value]); mem.value=''; buzz('Something new in the jar ✨'); } catch { fail(); } };
+shake.onclick = async () => { const l=await get('jar').catch(()=>null)||[]; memory.textContent = l[Math.floor(Math.random()*l.length)] || 'The jar is empty'; };
+async function sync(){ load(); try {
+  their.textContent = (other==='her'?'She says: ':'He says: ') + (await get('st_'+other) || 'nothing yet'); show(await get('cal')||[]);
+  const mine = await get('q'+day+me), hers = await get('q'+day+other);
+  theirAns.textContent = !mine ? 'Answer to see the other one' : hers ? 'Their answer: '+hers : 'Waiting for the other one…'; } catch {} }
+const tick = () => clocks.textContent = '🇹🇳 '+fmt(Date.now(),HIM)+' | 🇵🇾 '+fmt(Date.now(),HER);
+draw(); tick(); sync(); setInterval(()=>{tick(); sync();}, 20000);
+</script>
